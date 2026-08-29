@@ -21,7 +21,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { toast } from "@/hooks/use-toast";
-import { mergeEntries, mergeSites, savePilot } from "@/lib/vot-storage";
+import { findSimilarEntries, mergeEntries, mergeSites, savePilot, effectiveTimestamp, type VotEntry } from "@/lib/vot-storage";
 import { usePilot } from "@/lib/vot-hooks";
 import { parseImportFile, type ImportPayload } from "@/lib/vot-exports";
 import { SyncScannerScreen } from "@/components/SyncScannerScreen";
@@ -36,6 +36,9 @@ const Settings = () => {
   const [pending, setPending] = useState<ImportPayload | null>(null);
   const [importSheetOpen, setImportSheetOpen] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
+
+  // Incoming entries that match an existing entry by content (not ID)
+  const similar = pending ? findSimilarEntries(pending.entries) : [];
 
   useEffect(() => {
     setFullName(pilot?.fullName ?? "");
@@ -192,14 +195,31 @@ const Settings = () => {
             <AlertDialogTitle>
               Import {pending?.entries.length ?? 0} entries and {pending?.sites.length ?? 0} sites?
             </AlertDialogTitle>
-            <AlertDialogDescription>
-              Existing items with the same ID will not be overwritten.
+            <AlertDialogDescription asChild>
+              <div className="space-y-2">
+                <p>Existing items with the same ID will not be overwritten.</p>
+                {pending && similar.length > 0 && (
+                  <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 space-y-1">
+                    <p className="font-medium text-foreground">
+                      {similar.length} incoming {similar.length === 1 ? "entry looks" : "entries look"} similar to {similar.length === 1 ? "one" : "ones"} already on this device (same aircraft, location, date, and deviation):
+                    </p>
+                    <ul className="text-xs space-y-0.5 max-h-32 overflow-y-auto">
+                      {similar.map((e: VotEntry) => (
+                        <li key={e.id}>
+                          • {e.tailNumber || "—"} · {e.location} · {new Date(effectiveTimestamp(e)).toLocaleDateString()} · {e.deviationDeg > 0 ? "+" : ""}{e.deviationDeg}°
+                        </li>
+                      ))}
+                    </ul>
+                    <p>They will be added as separate entries — nothing is removed automatically. You can delete duplicates afterwards from History.</p>
+                  </div>
+                )}
+              </div>
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction onClick={confirmImport} className="bg-primary hover:bg-primary-glow text-primary-foreground">
-              Import
+              {similar.length > 0 ? "Import Anyway" : "Import"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
