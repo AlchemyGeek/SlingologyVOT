@@ -142,9 +142,23 @@ const History = () => {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <h1 className="text-xl font-semibold">History</h1>
-        <Sheet open={exportOpen} onOpenChange={setExportOpen}>
+        <div className="flex items-center gap-2">
+          {tails.length > 0 && (
+            <Select value={tailFilter} onValueChange={setTailFilter}>
+              <SelectTrigger className="h-9 w-[130px]" aria-label="Filter by aircraft">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__all__">All Aircraft</SelectItem>
+                {tails.map((t) => (
+                  <SelectItem key={t} value={t}>{t}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+          <Sheet open={exportOpen} onOpenChange={setExportOpen}>
           <SheetTrigger asChild>
             <Button size="sm" variant="outline" disabled={sorted.length === 0 && sites.length === 0}>
               <Download className="h-4 w-4 mr-1.5" /> Export
