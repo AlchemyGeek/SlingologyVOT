@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { Download, QrCode, Trash2, X } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SyncQrScreen } from "@/components/SyncQrScreen";
 import { Button } from "@/components/ui/button";
 import {
@@ -31,6 +32,9 @@ const HistoryRow = ({ e, onDelete }: { e: VotEntry; onDelete: (id: string) => vo
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline gap-2 flex-wrap">
+            {e.tailNumber && (
+              <span className="font-display text-xs text-muted-foreground">{e.tailNumber}</span>
+            )}
             <span className="font-medium text-foreground truncate">{e.location}</span>
             <span className="font-display text-accent">{fmtDeg(e.deviationDeg)}</span>
             {result && (
