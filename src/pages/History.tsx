@@ -99,20 +99,32 @@ const History = () => {
   const [exportOpen, setExportOpen] = useState(false);
   const [syncOpen, setSyncOpen] = useState(false);
 
+  const [tailFilter, setTailFilter] = useState<string>("__all__");
+
+  const tails = useMemo(() => {
+    const set = new Set<string>();
+    for (const e of entries) if (e.tailNumber) set.add(e.tailNumber);
+    return [...set].sort();
+  }, [entries]);
+
   const sorted = useMemo(
     () =>
-      [...entries].sort(
-        (a, b) =>
-          new Date(effectiveTimestamp(b)).getTime() -
-          new Date(effectiveTimestamp(a)).getTime(),
-      ),
-    [entries],
+      [...entries]
+        .filter((e) => tailFilter === "__all__" || e.tailNumber === tailFilter)
+        .sort(
+          (a, b) =>
+            new Date(effectiveTimestamp(b)).getTime() -
+            new Date(effectiveTimestamp(a)).getTime(),
+        ),
+    [entries, tailFilter],
   );
 
+  const activeTail = tailFilter === "__all__" ? undefined : tailFilter;
+
   const onExport = (kind: "xlsx" | "txt" | "json") => {
-    if (kind === "xlsx") exportXlsx(sorted, pilot?.certificateNumber, sites);
-    if (kind === "txt") exportTxt(sorted, sites);
-    if (kind === "json") exportJson(sorted, sites);
+    if (kind === "xlsx") exportXlsx(sorted, pilot?.certificateNumber, sites, activeTail);
+    if (kind === "txt") exportTxt(sorted, sites, activeTail);
+    if (kind === "json") exportJson(sorted, sites, activeTail);
     setExportOpen(false);
   };
 
