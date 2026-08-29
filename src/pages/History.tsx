@@ -185,6 +185,7 @@ const History = () => {
             </div>
           </SheetContent>
         </Sheet>
+        </div>
       </div>
 
       <SyncQrScreen
@@ -208,8 +209,15 @@ const History = () => {
 
       {sorted.length > 0 && (
         <div className="rounded-lg border border-border bg-muted/40 px-4 py-2.5 text-sm text-center text-muted-foreground">
-          <span className="text-foreground font-medium">{sorted.length}</span> total{" "}
-          {sorted.length === 1 ? "entry" : "entries"}
+          <span className="text-foreground font-medium">{sorted.length}</span> total
+          {" · "}
+          <span className="text-emerald-400 font-medium">
+            {sorted.filter((e) => evaluateEntry(e) === "PASS").length}
+          </span>{" "}pass
+          {" · "}
+          <span className="text-destructive font-medium">
+            {sorted.filter((e) => evaluateEntry(e) === "FAIL").length}
+          </span>{" "}fail
         </div>
       )}
     </div>
