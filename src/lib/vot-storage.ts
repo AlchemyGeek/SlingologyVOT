@@ -106,6 +106,30 @@ export function deleteEntry(id: string) {
   saveEntries(getEntries().filter((e) => e.id !== id));
 }
 
+/**
+ * Find incoming entries that look similar to existing ones (same aircraft,
+ * location, date and deviation) but have different IDs — i.e. the same check
+ * logged independently on two devices. Used to warn before import; never
+ * blocks or drops data.
+ */
+export function findSimilarEntries(incoming: VotEntry[]): VotEntry[] {
+  const existing = getEntries();
+  const existingIds = new Set(existing.map((e) => e.id));
+  return incoming.filter((inc) => {
+    if (existingIds.has(inc.id)) return false; // exact duplicate — skipped on merge anyway
+    const incDay = effectiveTimestamp(inc).slice(0, 10);
+    return existing.some((ex) => {
+      if (ex.id === inc.id) return false;
+      return (
+        (ex.tailNumber ?? "").toUpperCase() === (inc.tailNumber ?? "").toUpperCase() &&
+        ex.location.trim().toLowerCase() === inc.location.trim().toLowerCase() &&
+        ex.deviationDeg === inc.deviationDeg &&
+        effectiveTimestamp(ex).slice(0, 10) === incDay
+      );
+    });
+  });
+}
+
 export function mergeEntries(incoming: VotEntry[]): number {
   const existing = getEntries();
   const seen = new Set(existing.map((e) => e.id));
