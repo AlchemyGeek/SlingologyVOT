@@ -126,16 +126,16 @@ export function exportTxt(entries: VotEntry[], sites: VotSite[] = [], tail?: str
     );
     text += `\n\n=== SITES ===\n${siteBlocks.join("\n")}`;
   }
-  download(new Blob([text], { type: "text/plain;charset=utf-8" }), `SlingologyVOT-log-${today()}.txt`);
+  download(new Blob([text], { type: "text/plain;charset=utf-8" }), filename(tail, "log", "txt"));
 }
 
-export function exportJson(entries: VotEntry[], sites: VotSite[] = []) {
+export function exportJson(entries: VotEntry[], sites: VotSite[] = [], tail?: string) {
   const text = JSON.stringify(
     { schema: "SlingologyVOT", version: 2, entries, sites },
     null,
     2,
   );
-  download(new Blob([text], { type: "application/json" }), `SlingologyVOT-backup-${today()}.json`);
+  download(new Blob([text], { type: "application/json" }), filename(tail, "backup", "json"));
 }
 
 export interface ImportPayload {
