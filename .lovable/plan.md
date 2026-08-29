@@ -1,79 +1,58 @@
-# Ephemeral Cloud Sync — Implementation Plan
+# Multi-Aircraft (N Number) Support — Plan
 
-Replace the file-based-only sync with a QR-code ephemeral relay backed by Lovable Cloud. Entries **and** Sites travel together. File import/export remains the always-available fallback.
+Implement the spec v1.1 multi-aircraft features. Resolved decisions: **keep purple accent**, **keep current 24/30-day currency color scheme**, **keep Sites included in exports/sync**.
 
-## 1. Backend (Lovable Cloud)
+## 1. Data model (`src/lib/vot-storage.ts`)
 
-### Table `sync_payloads`
-| col | type | notes |
-|---|---|---|
-| `token` | uuid (PK, default `gen_random_uuid()`) | retrieval token |
-| `payload` | jsonb | `{ schema, version, entries, sites }` |
-| `entry_count` | int | shown on QR screen |
-| `site_count` | int | shown on QR screen |
-| `expires_at` | timestamptz | now() + 10 min |
-| `consumed_at` | timestamptz nullable | set on first successful GET |
-| `created_at` | timestamptz default now() | |
+- Add `tailNumber: string` (required) to `VotEntry`. Uppercase enforced on input.
+- New key `vot.lastTail` — N number of the most recently saved entry.
+- `addEntry` updates `vot.lastTail` on save.
+- Import merge already preserves all entry fields (typed cast); `tailNumber` flows through JSON/QR sync unchanged. Excel/TXT exports gain an **Aircraft** column/line.
+- Legacy entries without `tailNumber`: treated as `""` — they appear under "All Aircraft" but not in the N-number list. No data migration.
 
-RLS: **enabled, no policies**. All access goes through edge functions using the service-role key — clients cannot read/write directly.
+## 2. New Check screen (`src/pages/NewCheck.tsx`)
 
-### Edge functions (`verify_jwt = false`, public)
-- **`sync-push`** (POST): validates body with Zod (entries[], sites[], reasonable size cap ~2 MB), inserts row, returns `{ token, expiresAt, entryCount, siteCount }`.
-- **`sync-pull`** (POST `{ token }`): looks up row; if missing/expired/already consumed → 410 with code (`expired` | `consumed` | `not_found`). Otherwise marks `consumed_at = now()` atomically (UPDATE ... WHERE consumed_at IS NULL AND expires_at > now() RETURNING payload) and returns the payload.
-- **`sync-cleanup`** (scheduled daily via pg_cron in a migration): `DELETE FROM sync_payloads WHERE expires_at < now() - interval '1 day' OR consumed_at < now() - interval '1 day'`.
+- N Number field between Date/Time and Site selector, pre-populated from `vot.lastTail` (empty if none). Editable without confirmation.
+- Uppercase transform on input; required for Save (button disabled until N Number, Location, Deviation populated — Method/site flow unchanged).
+- Sign & Save confirmation dialog gains an **Aircraft** row.
+- On save: store `tailNumber` on the entry and update `vot.lastTail`.
+- Site autofill unchanged.
 
-CORS headers on every response, including errors.
+## 3. Status header (`src/components/AppShell.tsx`)
 
-## 2. Frontend changes
+Replace the current global last-check badge with the spec's per-aircraft header:
 
-### `src/lib/vot-sync.ts` (new)
-Thin client wrapping `supabase.functions.invoke('sync-push' | 'sync-pull')`. Builds the payload using the existing `exportJson` shape so the server format matches the file backup exactly.
+- **Left:** selected N number; tappable with chevron `›` when 2+ N numbers exist (tap cycles alphabetically, wraps). Hidden chevron + non-interactive for a single aircraft. `No aircraft on record` when empty.
+- **Right:** days-remaining display — large number + `days remaining` label, computed as `30 − days since most recent signed PASS entry for the selected tail`.
+  - Most recent signed entry is FAIL → show `—` with FAIL label.
+  - No signed entry for that tail → `No check on record`.
+- **Colors (current scheme kept):** green when ≤24 days elapsed (>5 remaining), amber 25–30 (0–5 remaining), red when expired / FAIL / no check.
+- Header selection independent of History filter; not persisted — defaults to `vot.lastTail` on each load.
+- Keep the existing `Days remain` chip info merged into this header (it already shows elapsed + remaining; restructure to spec layout).
 
-### `src/pages/History.tsx` — Export sheet
-Add **"Sync to Another Device"** as the first option, above Excel / Plain Text / JSON Backup. Disabled when offline (`!navigator.onLine`) with a hint pointing to JSON backup. Tapping it opens the QR screen.
+## 4. History screen (`src/pages/History.tsx`)
 
-### `src/components/SyncQrScreen.tsx` (new)
-Full-screen modal (Dialog) shown on the source device:
-- Calls `sync-push` on open, shows spinner.
-- Renders QR using **`qrcode`** npm package into a `<canvas>` (token only — short, no payload in QR).
-- Live MM:SS countdown derived from server-returned `expiresAt`.
-- Labels: "Scan this code on your other device to import your VOT log.", "X entries · Y sites included", and a small note: "Only scan on your own device."
-- On expiry: replaces QR with "Code expired. Tap to generate a new one." (regenerates by calling push again).
-- Cancel/Done dismisses.
+- **Aircraft filter dropdown** in the header, left of Export: `All Aircraft` (default) + distinct tail numbers from entries, alphabetical. Not persisted between sessions.
+- **Summary strip:** Total / Pass / Fail counts reflect the active filter.
+- Entry rows add the N number (when filtering is off, or always — small, recessive).
+- **Exports respect the filter:** xlsx/txt/json contain only filtered entries; filenames become `SlingologyVOT-N5512E-log-YYYY-MM-DD.*` when filtered, existing names when "All Aircraft".
+- QR sync (Sync to Another Device) also respects the filter for entries (Sites always included in full).
 
-### `src/pages/Settings.tsx` — Import options
-Replace the single "Import Data" button with a sheet offering:
-- **Scan QR Code** → opens `SyncScannerScreen`
-- **Import from File** → existing file picker (unchanged)
+## 5. Exports (`src/lib/vot-exports.ts`)
 
-### `src/components/SyncScannerScreen.tsx` (new)
-Full-screen camera viewfinder:
-- Prefers `window.BarcodeDetector` when available; falls back to **`@zxing/browser`** (works on iOS Safari).
-- Decodes token → calls `sync-pull` → on success, hands the payload to the existing import-confirmation flow (reuses `ImportPayload`, `mergeEntries`, `mergeSites`).
-- Error states map to friendly messages: expired/consumed → "This sync code has expired or has already been used…"; camera denied → instructions; offline → fallback hint.
+- XLSX: add **Aircraft** column after Date.
+- TXT: add `Aircraft:  [N NUMBER]` line per block.
+- JSON: unchanged (full entry objects already serialize).
 
-### Reuse, no duplication
-The merge confirmation dialog and toast already in `Settings.tsx` are reused — both file import and QR import set the same `pending: ImportPayload` state.
+## 6. Out of scope (per spec §11, unchanged)
 
-## 3. Payload format
-Identical to existing JSON export so files and cloud sync are interchangeable:
-```json
-{ "schema": "slingology-vot", "version": 1, "entries": [...], "sites": [...] }
-```
-Pilot profile is **not** included (per spec §8).
+- No cloud accounts, no per-aircraft alerts, no aircraft profiles beyond the tail string, no renaming/merging tails, no CSV export.
 
-## 4. Dependencies
-- `qrcode` — render QR on source device
-- `@zxing/browser` — camera fallback for iOS Safari (BarcodeDetector primary)
+## Files touched
 
-## 5. Out of scope
-- Syncing pilot identity / Settings
-- Background or auto-sync
-- Cross-account / multi-user sharing
-- History of past syncs
-
-## 6. Files touched / created
-- **New:** `supabase/functions/sync-push/index.ts`, `supabase/functions/sync-pull/index.ts`, `supabase/functions/sync-cleanup/index.ts`
-- **New migration:** create `sync_payloads` table + enable RLS + pg_cron schedule for `sync-cleanup`
-- **New:** `src/lib/vot-sync.ts`, `src/components/SyncQrScreen.tsx`, `src/components/SyncScannerScreen.tsx`
-- **Edited:** `src/pages/History.tsx` (export sheet entry), `src/pages/Settings.tsx` (import sheet with two options, reuse merge flow)
+- `src/lib/vot-storage.ts` — `tailNumber`, `vot.lastTail` helpers
+- `src/pages/NewCheck.tsx` — N number field, prefill, save
+- `src/components/AppShell.tsx` — per-aircraft status header with cycling
+- `src/pages/History.tsx` — filter dropdown, filtered summary/exports, N number in rows
+- `src/lib/vot-exports.ts` — Aircraft column/line
+- Version bump to v26.05.03 in `AppShell.tsx` footer
