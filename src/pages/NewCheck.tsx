@@ -20,6 +20,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { toast } from "@/hooks/use-toast";
 import {
   addEntry,
+  getLastTail,
   newId,
   VOT_METHODS,
   evaluateEntry,
@@ -54,6 +55,7 @@ const NewCheck = () => {
   const [confirmEditOpen, setConfirmEditOpen] = useState(false);
 
   const [siteId, setSiteId] = useState<string>("");
+  const [tailNumber, setTailNumber] = useState<string>(() => getLastTail());
   const [location, setLocation] = useState("");
   const [method, setMethod] = useState<VotMethod | "">("");
   const [deviation, setDeviation] = useState<string>("");
@@ -93,7 +95,7 @@ const NewCheck = () => {
       ? evaluateEntry({ method, deviationDeg: deviationNum })
       : null;
 
-  const canSave = !!pilot?.fullName && location.trim().length > 0 && !!method && deviationValid;
+  const canSave = !!pilot?.fullName && tailNumber.trim().length > 0 && location.trim().length > 0 && !!method && deviationValid;
 
   // Reset slider value to mirror numeric input within ±10° range
   const sliderValue = useMemo(() => {
@@ -112,6 +114,7 @@ const NewCheck = () => {
     if (deviationNum === null) return;
     const entry: VotEntry = {
       id: newId(),
+      tailNumber: tailNumber.trim().toUpperCase(),
       autoTimestamp: autoTs,
       userTimestamp: userTs,
       timeOverridden: !!userTs && userTs !== autoTs,
