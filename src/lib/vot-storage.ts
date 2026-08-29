@@ -57,6 +57,7 @@ export interface VotEntry {
 const PILOT_KEY = "vot.pilot";
 const ENTRIES_KEY = "vot.entries";
 const LAST_TAIL_KEY = "vot.lastTail";
+const DEFAULT_TAIL_KEY = "vot.defaultTail";
 
 export function getLastTail(): string {
   return localStorage.getItem(LAST_TAIL_KEY) ?? "";
@@ -65,6 +66,22 @@ export function getLastTail(): string {
 export function saveLastTail(tail: string) {
   const t = tail.trim().toUpperCase();
   if (t) localStorage.setItem(LAST_TAIL_KEY, t);
+}
+
+export function getDefaultTail(): string {
+  return localStorage.getItem(DEFAULT_TAIL_KEY) ?? "";
+}
+
+export function saveDefaultTail(tail: string) {
+  const t = tail.trim().toUpperCase();
+  if (t) localStorage.setItem(DEFAULT_TAIL_KEY, t);
+  else localStorage.removeItem(DEFAULT_TAIL_KEY);
+  window.dispatchEvent(new Event("vot:pilot-changed"));
+}
+
+/** Effective tail for an entry: its own tail number, or the configured default when absent (legacy/imported entries). */
+export function entryTail(e: VotEntry): string {
+  return e.tailNumber || getDefaultTail();
 }
 
 export function getPilot(): Pilot | null {
