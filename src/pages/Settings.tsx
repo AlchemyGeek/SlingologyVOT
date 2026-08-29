@@ -21,7 +21,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { toast } from "@/hooks/use-toast";
-import { findSimilarEntries, mergeEntries, mergeSites, savePilot, effectiveTimestamp, type VotEntry } from "@/lib/vot-storage";
+import { findSimilarEntries, getDefaultTail, mergeEntries, mergeSites, saveDefaultTail, savePilot, effectiveTimestamp, type VotEntry } from "@/lib/vot-storage";
 import { usePilot } from "@/lib/vot-hooks";
 import { parseImportFile, type ImportPayload } from "@/lib/vot-exports";
 import { SyncScannerScreen } from "@/components/SyncScannerScreen";
@@ -30,6 +30,7 @@ const Settings = () => {
   const pilot = usePilot();
   const [fullName, setFullName] = useState("");
   const [cert, setCert] = useState("");
+  const [defaultTail, setDefaultTail] = useState(() => getDefaultTail());
   const [savedHint, setSavedHint] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -51,6 +52,7 @@ const Settings = () => {
       return;
     }
     savePilot({ fullName: fullName.trim(), certificateNumber: cert.trim() || undefined });
+    saveDefaultTail(defaultTail);
     setSavedHint(true);
     setTimeout(() => setSavedHint(false), 1500);
     toast({ title: "Pilot identity saved" });
@@ -112,6 +114,20 @@ const Settings = () => {
               placeholder="e.g. 1234567"
               autoComplete="off"
             />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="defaultTail">Default Aircraft N Number (optional)</Label>
+            <Input
+              id="defaultTail"
+              value={defaultTail}
+              onChange={(e) => setDefaultTail(e.target.value.toUpperCase())}
+              placeholder="e.g. N12345"
+              autoComplete="off"
+              className="uppercase"
+            />
+            <p className="text-xs text-muted-foreground">
+              Used for entries without an N number (legacy or imported records) and as the default aircraft in the header.
+            </p>
           </div>
           <Button onClick={handleSave} className="w-full bg-primary hover:bg-primary-glow text-primary-foreground">
             {savedHint ? "Saved ✓" : "Save"}
