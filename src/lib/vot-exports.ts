@@ -91,16 +91,17 @@ export function exportXlsx(entries: VotEntry[], pilotCert?: string, sites: VotSi
   }
 
   const out = XLSX.write(wb, { bookType: "xlsx", type: "array" });
-  download(new Blob([out], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), `SlingologyVOT-log-${today()}.xlsx`);
+  download(new Blob([out], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), filename(tail, "log", "xlsx"));
 }
 
-export function exportTxt(entries: VotEntry[], sites: VotSite[] = []) {
+export function exportTxt(entries: VotEntry[], sites: VotSite[] = [], tail?: string) {
   const divider = "——————————————————————————";
   const blocks = entries.map((e) => {
     const ts = effectiveTimestamp(e);
     const result = evaluateEntry(e);
     return [
       `VOT CHECK — ${fmtDate(ts)} ${fmtTime(ts)}`,
+      `Aircraft:  ${e.tailNumber || "—"}`,
       `Location:  ${e.location}`,
       `Method:    ${methodLabel(e.method) || "—"}`,
       `Deviation: ${fmtDeg(e.deviationDeg)}`,
