@@ -51,6 +51,10 @@ const Settings = () => {
       toast({ title: "Full name is required", variant: "destructive" });
       return;
     }
+    if (!defaultTail.trim()) {
+      toast({ title: "Default aircraft N number is required", variant: "destructive" });
+      return;
+    }
     savePilot({ fullName: fullName.trim(), certificateNumber: cert.trim() || undefined });
     saveDefaultTail(defaultTail);
     setSavedHint(true);
@@ -116,7 +120,7 @@ const Settings = () => {
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="defaultTail">Default Aircraft N Number (optional)</Label>
+            <Label htmlFor="defaultTail">Default Aircraft N Number <span className="text-destructive">*</span></Label>
             <Input
               id="defaultTail"
               value={defaultTail}
