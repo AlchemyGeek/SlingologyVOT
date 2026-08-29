@@ -20,6 +20,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { toast } from "@/hooks/use-toast";
 import {
   addEntry,
+  getDefaultTail,
   getLastTail,
   newId,
   VOT_METHODS,
@@ -55,7 +56,7 @@ const NewCheck = () => {
   const [confirmEditOpen, setConfirmEditOpen] = useState(false);
 
   const [siteId, setSiteId] = useState<string>("");
-  const [tailNumber, setTailNumber] = useState<string>(() => getLastTail());
+  const [tailNumber, setTailNumber] = useState<string>(() => getLastTail() || getDefaultTail());
   const [location, setLocation] = useState("");
   const [method, setMethod] = useState<VotMethod | "">("");
   const [deviation, setDeviation] = useState<string>("");
