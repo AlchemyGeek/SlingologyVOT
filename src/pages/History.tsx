@@ -12,7 +12,7 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { useEntries, usePilot, useSites } from "@/lib/vot-hooks";
-import { deleteEntry, effectiveTimestamp, evaluateEntry, methodLabel, methodTolerance, type VotEntry } from "@/lib/vot-storage";
+import { deleteEntry, effectiveTimestamp, entryTail, evaluateEntry, methodLabel, methodTolerance, type VotEntry } from "@/lib/vot-storage";
 import { exportJson, exportTxt, exportXlsx } from "@/lib/vot-exports";
 
 const fmtDate = (iso: string) =>
@@ -32,8 +32,10 @@ const HistoryRow = ({ e, onDelete }: { e: VotEntry; onDelete: (id: string) => vo
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline gap-2 flex-wrap">
-            {e.tailNumber && (
-              <span className="font-display text-xs text-muted-foreground">{e.tailNumber}</span>
+            {entryTail(e) && (
+              <span className="font-display text-xs text-muted-foreground" title={!e.tailNumber ? "Assumed from default aircraft (Settings)" : undefined}>
+                {entryTail(e)}{!e.tailNumber && " *"}
+              </span>
             )}
             <span className="font-medium text-foreground truncate">{e.location}</span>
             <span className="font-display text-accent">{fmtDeg(e.deviationDeg)}</span>
@@ -103,14 +105,17 @@ const History = () => {
 
   const tails = useMemo(() => {
     const set = new Set<string>();
-    for (const e of entries) if (e.tailNumber) set.add(e.tailNumber);
+    for (const e of entries) {
+      const t = entryTail(e);
+      if (t) set.add(t);
+    }
     return [...set].sort();
   }, [entries]);
 
   const sorted = useMemo(
     () =>
       [...entries]
-        .filter((e) => tailFilter === "__all__" || e.tailNumber === tailFilter)
+        .filter((e) => tailFilter === "__all__" || entryTail(e) === tailFilter)
         .sort(
           (a, b) =>
             new Date(effectiveTimestamp(b)).getTime() -

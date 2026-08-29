@@ -4,27 +4,29 @@ import { ChevronRight, ClipboardCheck, History as HistoryIcon, MapPin, Settings 
 import logo from "@/assets/logo.png";
 import { UpdateBanner } from "./UpdateBanner";
 import { PullToRefresh } from "./PullToRefresh";
-import { useEntries } from "@/lib/vot-hooks";
-import { effectiveTimestamp, evaluateEntry, getLastTail } from "@/lib/vot-storage";
+import { useDefaultTail, useEntries } from "@/lib/vot-hooks";
+import { effectiveTimestamp, entryTail, evaluateEntry, getLastTail } from "@/lib/vot-storage";
 
 const DAYS_VALID = 30;
 
 const AircraftStatus = () => {
   const entries = useEntries();
+  const defaultTail = useDefaultTail();
 
   // Distinct tail numbers present in the log, alphabetical.
+  // Entries without a tail number fall back to the configured default aircraft.
   const tails = useMemo(() => {
     const set = new Set<string>();
     for (const e of entries) {
-      if (e.tailNumber) set.add(e.tailNumber);
+      const t = entryTail(e);
+      if (t) set.add(t);
     }
     return [...set].sort();
-  }, [entries]);
+  }, [entries, defaultTail]);
 
-  // Header selection: not persisted; defaults to last-used tail on each load.
+  // Header selection: not persisted; defaults to last-used tail (or configured default) on each load.
   const [selected, setSelected] = useState<string>(() => {
-    const last = getLastTail();
-    return last;
+    return getLastTail() || defaultTail;
   });
   const activeTail = tails.includes(selected) ? selected : tails[0] ?? "";
 
@@ -47,7 +49,7 @@ const AircraftStatus = () => {
 
   // Entries for the selected tail, newest first.
   const forTail = entries
-    .filter((e) => e.tailNumber === activeTail)
+    .filter((e) => entryTail(e) === activeTail)
     .sort(
       (a, b) =>
         new Date(effectiveTimestamp(b)).getTime() - new Date(effectiveTimestamp(a)).getTime(),
