@@ -34,6 +34,8 @@ export function evaluateEntry(e: { method?: VotMethod; deviationDeg: number }): 
 
 export interface VotEntry {
   id: string;
+  /** Aircraft tail number, e.g. "N12345". Uppercase. May be absent on legacy entries. */
+  tailNumber?: string;
   method?: VotMethod;
   /** ISO timestamp captured automatically when the New Check screen opened. */
   autoTimestamp: string;
@@ -54,6 +56,16 @@ export interface VotEntry {
 
 const PILOT_KEY = "vot.pilot";
 const ENTRIES_KEY = "vot.entries";
+const LAST_TAIL_KEY = "vot.lastTail";
+
+export function getLastTail(): string {
+  return localStorage.getItem(LAST_TAIL_KEY) ?? "";
+}
+
+export function saveLastTail(tail: string) {
+  const t = tail.trim().toUpperCase();
+  if (t) localStorage.setItem(LAST_TAIL_KEY, t);
+}
 
 export function getPilot(): Pilot | null {
   try {
@@ -87,6 +99,7 @@ export function addEntry(entry: VotEntry) {
   const entries = getEntries();
   entries.push(entry);
   saveEntries(entries);
+  if (entry.tailNumber) saveLastTail(entry.tailNumber);
 }
 
 export function deleteEntry(id: string) {
