@@ -1,59 +1,122 @@
+import { useMemo, useState } from "react";
 import { NavLink, Outlet } from "react-router-dom";
-import { ClipboardCheck, History as HistoryIcon, MapPin, Settings as SettingsIcon } from "lucide-react";
+import { ChevronRight, ClipboardCheck, History as HistoryIcon, MapPin, Settings as SettingsIcon } from "lucide-react";
 import logo from "@/assets/logo.png";
 import { UpdateBanner } from "./UpdateBanner";
 import { PullToRefresh } from "./PullToRefresh";
 import { useEntries } from "@/lib/vot-hooks";
-import { effectiveTimestamp } from "@/lib/vot-storage";
+import { effectiveTimestamp, evaluateEntry, getLastTail } from "@/lib/vot-storage";
 
 const DAYS_VALID = 30;
 
-const DaysSinceBadge = () => {
+const AircraftStatus = () => {
   const entries = useEntries();
-  if (entries.length === 0) {
+
+  // Distinct tail numbers present in the log, alphabetical.
+  const tails = useMemo(() => {
+    const set = new Set<string>();
+    for (const e of entries) {
+      if (e.tailNumber) set.add(e.tailNumber);
+    }
+    return [...set].sort();
+  }, [entries]);
+
+  // Header selection: not persisted; defaults to last-used tail on each load.
+  const [selected, setSelected] = useState<string>(() => {
+    const last = getLastTail();
+    return last;
+  });
+  const activeTail = tails.includes(selected) ? selected : tails[0] ?? "";
+
+  const cycle = () => {
+    if (tails.length < 2) return;
+    const i = tails.indexOf(activeTail);
+    setSelected(tails[(i + 1) % tails.length]);
+  };
+
+  if (tails.length === 0) {
     return (
       <div className="ml-auto flex items-center gap-3">
-        <div className="flex flex-col items-end leading-tight" aria-label="No checks yet">
-          <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Last check</span>
-          <span className="text-sm font-semibold font-display text-muted-foreground">—</span>
-        </div>
-        <div className="flex flex-col items-end leading-tight" aria-label="No checks yet">
-          <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Days remain</span>
-          <span className="text-sm font-semibold font-display text-muted-foreground">—</span>
+        <div className="flex flex-col items-end leading-tight" aria-label="No aircraft on record">
+          <span className="text-[10px] uppercase tracking-wider text-muted-foreground">No aircraft</span>
+          <span className="text-sm font-semibold font-display text-muted-foreground">on record</span>
         </div>
       </div>
     );
   }
-  const latest = entries.reduce((acc, e) =>
-    new Date(effectiveTimestamp(e)).getTime() > new Date(effectiveTimestamp(acc)).getTime() ? e : acc,
-  );
-  const days = Math.floor(
-    (Date.now() - new Date(effectiveTimestamp(latest)).getTime()) / 86_400_000,
-  );
-  const daysRemain = Math.max(0, DAYS_VALID - days);
-  const tone =
-    daysRemain >= 6
-      ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/30"
-      : daysRemain >= 1
-      ? "bg-amber-500/15 text-amber-400 border-amber-500/30"
-      : "bg-destructive/15 text-destructive border-destructive/30";
+
+  // Entries for the selected tail, newest first.
+  const forTail = entries
+    .filter((e) => e.tailNumber === activeTail)
+    .sort(
+      (a, b) =>
+        new Date(effectiveTimestamp(b)).getTime() - new Date(effectiveTimestamp(a)).getTime(),
+    );
+  const signed = forTail.filter((e) => e.signed);
+  const latestSigned = signed[0];
+  const latestPass = signed.find((e) => evaluateEntry(e) === "PASS");
+
+  const lastFailed = latestSigned ? evaluateEntry(latestSigned) === "FAIL" : false;
+
+  let big: string;
+  let sub: string;
+  let tone: string;
+  let label: string;
+  if (!latestSigned) {
+    big = "—";
+    sub = "No check on record";
+    label = "status";
+    tone = "bg-destructive/15 text-destructive border-destructive/30";
+  } else if (lastFailed) {
+    big = "—";
+    sub = "FAIL";
+    label = "days remaining";
+    tone = "bg-destructive/15 text-destructive border-destructive/30";
+  } else {
+    const days = Math.floor(
+      (Date.now() - new Date(effectiveTimestamp(latestPass ?? latestSigned)).getTime()) / 86_400_000,
+    );
+    const daysRemain = Math.max(0, DAYS_VALID - days);
+    big = String(daysRemain);
+    sub = daysRemain === 1 ? "day remaining" : "days remaining";
+    label = "days remaining";
+    tone =
+      daysRemain >= 6
+        ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/30"
+        : daysRemain >= 1
+        ? "bg-amber-500/15 text-amber-400 border-amber-500/30"
+        : "bg-destructive/15 text-destructive border-destructive/30";
+    if (daysRemain === 0) {
+      big = "0";
+      sub = "EXPIRED";
+    }
+  }
+
   return (
-    <div
-      className="ml-auto flex items-center gap-3"
-      aria-label={`${days} day${days === 1 ? "" : "s"} since last VOT check, ${daysRemain} day${daysRemain === 1 ? "" : "s"} remaining`}
-      title={days > DAYS_VALID ? `Beyond ${DAYS_VALID} days — VOR cannot be used for IFR flight (14 CFR 91.171)` : undefined}
-    >
-      <div className="flex flex-col items-end leading-tight">
-        <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Last check</span>
-        <span className={`mt-0.5 px-2 py-0.5 rounded-full border text-sm font-semibold font-display tabular-nums ${tone}`}>
-          {days}d
+    <div className="ml-auto flex items-center gap-3">
+      <button
+        type="button"
+        onClick={cycle}
+        disabled={tails.length < 2}
+        className="flex items-center gap-1 rounded-md px-1.5 py-1 -mx-1.5 enabled:hover:bg-muted/60 transition-colors"
+        aria-label={tails.length > 1 ? `Aircraft ${activeTail} — tap to switch` : `Aircraft ${activeTail}`}
+      >
+        <span className="flex flex-col items-end leading-tight">
+          <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Aircraft</span>
+          <span className="text-sm font-semibold font-display text-foreground">{activeTail}</span>
         </span>
-      </div>
-      <div className="flex flex-col items-end leading-tight">
-        <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Days remain</span>
+        {tails.length > 1 && <ChevronRight className="h-4 w-4 text-muted-foreground" />}
+      </button>
+      <div
+        className="flex flex-col items-end leading-tight"
+        aria-label={`${activeTail}: ${sub}`}
+        title={sub === "EXPIRED" || lastFailed ? "VOR cannot be used for IFR flight (14 CFR 91.171)" : undefined}
+      >
+        <span className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</span>
         <span className={`mt-0.5 px-2 py-0.5 rounded-full border text-sm font-semibold font-display tabular-nums ${tone}`}>
-          {daysRemain}d
+          {big}
         </span>
+        <span className="text-[9px] text-muted-foreground mt-0.5">{sub}</span>
       </div>
     </div>
   );
@@ -77,7 +140,7 @@ export const AppShell = () => {
             <span className="text-sm font-semibold tracking-wide text-foreground">SLINGOLOGY</span>
             <span className="text-xs text-muted-foreground -mt-0.5">VOT · VOR Check Logger</span>
           </div>
-          <DaysSinceBadge />
+          <AircraftStatus />
         </div>
       </header>
 
@@ -87,7 +150,7 @@ export const AppShell = () => {
         <div className="max-w-2xl mx-auto px-4 pt-4 pb-28">
           <Outlet />
           <p className="text-[10px] text-muted-foreground text-center mt-6 opacity-60">
-            v26.05.03
+            v26.05.04
           </p>
         </div>
       </main>

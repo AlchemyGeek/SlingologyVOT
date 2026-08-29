@@ -41,7 +41,12 @@ function boldHeader(ws: XLSX.WorkSheet) {
   }
 }
 
-export function exportXlsx(entries: VotEntry[], pilotCert?: string, sites: VotSite[] = []) {
+function filename(tail: string | undefined, kind: "log" | "backup", ext: string) {
+  const prefix = tail ? `SlingologyVOT-${tail}-` : "SlingologyVOT-";
+  return `${prefix}${kind}-${today()}.${ext}`;
+}
+
+export function exportXlsx(entries: VotEntry[], pilotCert?: string, sites: VotSite[] = [], tail?: string) {
   const wb = XLSX.utils.book_new();
 
   const rows = entries.map((e) => {
@@ -49,6 +54,7 @@ export function exportXlsx(entries: VotEntry[], pilotCert?: string, sites: VotSi
     return {
       Date: fmtDate(ts),
       Time: fmtTime(ts),
+      Aircraft: e.tailNumber ?? "",
       Location: e.location,
       Method: methodLabel(e.method),
       "Deviation (°)": e.deviationDeg,
@@ -62,7 +68,7 @@ export function exportXlsx(entries: VotEntry[], pilotCert?: string, sites: VotSi
   const ws = XLSX.utils.json_to_sheet(rows);
   boldHeader(ws);
   ws["!cols"] = [
-    { wch: 12 }, { wch: 8 }, { wch: 18 }, { wch: 28 }, { wch: 14 }, { wch: 8 },
+    { wch: 12 }, { wch: 8 }, { wch: 10 }, { wch: 18 }, { wch: 28 }, { wch: 14 }, { wch: 8 },
     { wch: 22 }, { wch: 16 }, { wch: 30 }, { wch: 14 },
   ];
   XLSX.utils.book_append_sheet(wb, ws, "VOT Log");
@@ -85,16 +91,17 @@ export function exportXlsx(entries: VotEntry[], pilotCert?: string, sites: VotSi
   }
 
   const out = XLSX.write(wb, { bookType: "xlsx", type: "array" });
-  download(new Blob([out], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), `SlingologyVOT-log-${today()}.xlsx`);
+  download(new Blob([out], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), filename(tail, "log", "xlsx"));
 }
 
-export function exportTxt(entries: VotEntry[], sites: VotSite[] = []) {
+export function exportTxt(entries: VotEntry[], sites: VotSite[] = [], tail?: string) {
   const divider = "——————————————————————————";
   const blocks = entries.map((e) => {
     const ts = effectiveTimestamp(e);
     const result = evaluateEntry(e);
     return [
       `VOT CHECK — ${fmtDate(ts)} ${fmtTime(ts)}`,
+      `Aircraft:  ${e.tailNumber || "—"}`,
       `Location:  ${e.location}`,
       `Method:    ${methodLabel(e.method) || "—"}`,
       `Deviation: ${fmtDeg(e.deviationDeg)}`,
@@ -119,16 +126,16 @@ export function exportTxt(entries: VotEntry[], sites: VotSite[] = []) {
     );
     text += `\n\n=== SITES ===\n${siteBlocks.join("\n")}`;
   }
-  download(new Blob([text], { type: "text/plain;charset=utf-8" }), `SlingologyVOT-log-${today()}.txt`);
+  download(new Blob([text], { type: "text/plain;charset=utf-8" }), filename(tail, "log", "txt"));
 }
 
-export function exportJson(entries: VotEntry[], sites: VotSite[] = []) {
+export function exportJson(entries: VotEntry[], sites: VotSite[] = [], tail?: string) {
   const text = JSON.stringify(
     { schema: "SlingologyVOT", version: 2, entries, sites },
     null,
     2,
   );
-  download(new Blob([text], { type: "application/json" }), `SlingologyVOT-backup-${today()}.json`);
+  download(new Blob([text], { type: "application/json" }), filename(tail, "backup", "json"));
 }
 
 export interface ImportPayload {

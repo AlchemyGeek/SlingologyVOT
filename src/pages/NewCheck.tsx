@@ -20,6 +20,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { toast } from "@/hooks/use-toast";
 import {
   addEntry,
+  getLastTail,
   newId,
   VOT_METHODS,
   evaluateEntry,
@@ -54,6 +55,7 @@ const NewCheck = () => {
   const [confirmEditOpen, setConfirmEditOpen] = useState(false);
 
   const [siteId, setSiteId] = useState<string>("");
+  const [tailNumber, setTailNumber] = useState<string>(() => getLastTail());
   const [location, setLocation] = useState("");
   const [method, setMethod] = useState<VotMethod | "">("");
   const [deviation, setDeviation] = useState<string>("");
@@ -93,7 +95,7 @@ const NewCheck = () => {
       ? evaluateEntry({ method, deviationDeg: deviationNum })
       : null;
 
-  const canSave = !!pilot?.fullName && location.trim().length > 0 && !!method && deviationValid;
+  const canSave = !!pilot?.fullName && tailNumber.trim().length > 0 && location.trim().length > 0 && !!method && deviationValid;
 
   // Reset slider value to mirror numeric input within ±10° range
   const sliderValue = useMemo(() => {
@@ -112,6 +114,7 @@ const NewCheck = () => {
     if (deviationNum === null) return;
     const entry: VotEntry = {
       id: newId(),
+      tailNumber: tailNumber.trim().toUpperCase(),
       autoTimestamp: autoTs,
       userTimestamp: userTs,
       timeOverridden: !!userTs && userTs !== autoTs,
@@ -190,6 +193,22 @@ const NewCheck = () => {
             />
           </div>
         )}
+      </div>
+
+      {/* N Number */}
+      <div className="space-y-1.5">
+        <Label htmlFor="tail">N Number <span className="text-destructive">*</span></Label>
+        <Input
+          id="tail"
+          value={tailNumber}
+          onChange={(e) => setTailNumber(e.target.value.toUpperCase())}
+          placeholder="N12345"
+          autoComplete="off"
+          className="font-display"
+        />
+        <p className="text-xs text-muted-foreground">
+          Pre-populated from your last entry — edit if you're logging a different aircraft.
+        </p>
       </div>
 
       {/* Site picker (optional) */}
@@ -349,6 +368,7 @@ const NewCheck = () => {
               <div className="space-y-2 text-sm">
                 <div>This record will be locked after saving.</div>
                 <div className="rounded-md bg-muted p-3 space-y-1 font-display">
+                  <div>Aircraft: <span className="text-foreground">{tailNumber.trim().toUpperCase()}</span></div>
                   <div>Location: <span className="text-foreground">{location}</span></div>
                   <div>Method: <span className="text-foreground">{methodLabel(method as VotMethod) || "—"}</span></div>
                   <div>

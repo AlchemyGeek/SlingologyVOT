@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { Download, QrCode, Trash2, X } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SyncQrScreen } from "@/components/SyncQrScreen";
 import { Button } from "@/components/ui/button";
 import {
@@ -31,6 +32,9 @@ const HistoryRow = ({ e, onDelete }: { e: VotEntry; onDelete: (id: string) => vo
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline gap-2 flex-wrap">
+            {e.tailNumber && (
+              <span className="font-display text-xs text-muted-foreground">{e.tailNumber}</span>
+            )}
             <span className="font-medium text-foreground truncate">{e.location}</span>
             <span className="font-display text-accent">{fmtDeg(e.deviationDeg)}</span>
             {result && (
@@ -95,20 +99,32 @@ const History = () => {
   const [exportOpen, setExportOpen] = useState(false);
   const [syncOpen, setSyncOpen] = useState(false);
 
+  const [tailFilter, setTailFilter] = useState<string>("__all__");
+
+  const tails = useMemo(() => {
+    const set = new Set<string>();
+    for (const e of entries) if (e.tailNumber) set.add(e.tailNumber);
+    return [...set].sort();
+  }, [entries]);
+
   const sorted = useMemo(
     () =>
-      [...entries].sort(
-        (a, b) =>
-          new Date(effectiveTimestamp(b)).getTime() -
-          new Date(effectiveTimestamp(a)).getTime(),
-      ),
-    [entries],
+      [...entries]
+        .filter((e) => tailFilter === "__all__" || e.tailNumber === tailFilter)
+        .sort(
+          (a, b) =>
+            new Date(effectiveTimestamp(b)).getTime() -
+            new Date(effectiveTimestamp(a)).getTime(),
+        ),
+    [entries, tailFilter],
   );
 
+  const activeTail = tailFilter === "__all__" ? undefined : tailFilter;
+
   const onExport = (kind: "xlsx" | "txt" | "json") => {
-    if (kind === "xlsx") exportXlsx(sorted, pilot?.certificateNumber, sites);
-    if (kind === "txt") exportTxt(sorted, sites);
-    if (kind === "json") exportJson(sorted, sites);
+    if (kind === "xlsx") exportXlsx(sorted, pilot?.certificateNumber, sites, activeTail);
+    if (kind === "txt") exportTxt(sorted, sites, activeTail);
+    if (kind === "json") exportJson(sorted, sites, activeTail);
     setExportOpen(false);
   };
 
@@ -126,9 +142,23 @@ const History = () => {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <h1 className="text-xl font-semibold">History</h1>
-        <Sheet open={exportOpen} onOpenChange={setExportOpen}>
+        <div className="flex items-center gap-2">
+          {tails.length > 0 && (
+            <Select value={tailFilter} onValueChange={setTailFilter}>
+              <SelectTrigger className="h-9 w-[130px]" aria-label="Filter by aircraft">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__all__">All Aircraft</SelectItem>
+                {tails.map((t) => (
+                  <SelectItem key={t} value={t}>{t}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+          <Sheet open={exportOpen} onOpenChange={setExportOpen}>
           <SheetTrigger asChild>
             <Button size="sm" variant="outline" disabled={sorted.length === 0 && sites.length === 0}>
               <Download className="h-4 w-4 mr-1.5" /> Export
@@ -155,6 +185,7 @@ const History = () => {
             </div>
           </SheetContent>
         </Sheet>
+        </div>
       </div>
 
       <SyncQrScreen
@@ -178,8 +209,15 @@ const History = () => {
 
       {sorted.length > 0 && (
         <div className="rounded-lg border border-border bg-muted/40 px-4 py-2.5 text-sm text-center text-muted-foreground">
-          <span className="text-foreground font-medium">{sorted.length}</span> total{" "}
-          {sorted.length === 1 ? "entry" : "entries"}
+          <span className="text-foreground font-medium">{sorted.length}</span> total
+          {" · "}
+          <span className="text-emerald-400 font-medium">
+            {sorted.filter((e) => evaluateEntry(e) === "PASS").length}
+          </span>{" "}pass
+          {" · "}
+          <span className="text-destructive font-medium">
+            {sorted.filter((e) => evaluateEntry(e) === "FAIL").length}
+          </span>{" "}fail
         </div>
       )}
     </div>
