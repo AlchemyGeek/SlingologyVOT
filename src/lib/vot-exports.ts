@@ -41,7 +41,12 @@ function boldHeader(ws: XLSX.WorkSheet) {
   }
 }
 
-export function exportXlsx(entries: VotEntry[], pilotCert?: string, sites: VotSite[] = []) {
+function filename(tail: string | undefined, kind: "log" | "backup", ext: string) {
+  const prefix = tail ? `SlingologyVOT-${tail}-` : "SlingologyVOT-";
+  return `${prefix}${kind}-${today()}.${ext}`;
+}
+
+export function exportXlsx(entries: VotEntry[], pilotCert?: string, sites: VotSite[] = [], tail?: string) {
   const wb = XLSX.utils.book_new();
 
   const rows = entries.map((e) => {
@@ -49,6 +54,7 @@ export function exportXlsx(entries: VotEntry[], pilotCert?: string, sites: VotSi
     return {
       Date: fmtDate(ts),
       Time: fmtTime(ts),
+      Aircraft: e.tailNumber ?? "",
       Location: e.location,
       Method: methodLabel(e.method),
       "Deviation (°)": e.deviationDeg,
@@ -62,7 +68,7 @@ export function exportXlsx(entries: VotEntry[], pilotCert?: string, sites: VotSi
   const ws = XLSX.utils.json_to_sheet(rows);
   boldHeader(ws);
   ws["!cols"] = [
-    { wch: 12 }, { wch: 8 }, { wch: 18 }, { wch: 28 }, { wch: 14 }, { wch: 8 },
+    { wch: 12 }, { wch: 8 }, { wch: 10 }, { wch: 18 }, { wch: 28 }, { wch: 14 }, { wch: 8 },
     { wch: 22 }, { wch: 16 }, { wch: 30 }, { wch: 14 },
   ];
   XLSX.utils.book_append_sheet(wb, ws, "VOT Log");
