@@ -37,6 +37,9 @@ const Settings = () => {
   const [importSheetOpen, setImportSheetOpen] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
 
+  // Incoming entries that match an existing entry by content (not ID)
+  const similar = pending ? findSimilarEntries(pending.entries) : [];
+
   useEffect(() => {
     setFullName(pilot?.fullName ?? "");
     setCert(pilot?.certificateNumber ?? "");
