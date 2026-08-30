@@ -95,12 +95,12 @@ const AircraftStatus = () => {
   }
 
   return (
-    <div className="ml-auto flex items-center gap-3">
+    <div className="ml-auto flex items-start gap-3">
       <button
         type="button"
         onClick={cycle}
         disabled={tails.length < 2}
-        className="flex items-center gap-1 rounded-md px-1.5 py-1 -mx-1.5 enabled:hover:bg-muted/60 transition-colors"
+        className="flex items-start gap-1 rounded-md px-1.5 py-0 -mx-1.5 enabled:hover:bg-muted/60 transition-colors"
         aria-label={tails.length > 1 ? `Aircraft ${activeTail} — tap to switch` : `Aircraft ${activeTail}`}
       >
         <span className="flex flex-col items-end leading-tight">
