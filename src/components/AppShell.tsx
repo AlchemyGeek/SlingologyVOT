@@ -95,7 +95,7 @@ const AircraftStatus = () => {
   }
 
   return (
-    <div className="ml-auto flex items-center gap-3">
+    <div className="ml-auto flex items-start gap-3">
       <button
         type="button"
         onClick={cycle}
