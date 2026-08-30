@@ -93,6 +93,6 @@
     padding-bottom: max(env(safe-area-inset-bottom), 0.5rem);
   }
   .safe-top {
-    padding-top: max(env(safe-area-inset-top), 0.5rem);
+    padding-top: 0;
   }
 }
