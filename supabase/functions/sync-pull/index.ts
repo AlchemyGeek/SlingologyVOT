@@ -22,34 +22,34 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
 
-    // Atomically claim the payload: only succeeds if not yet consumed and not expired.
+    // Fetch the payload. Tokens are short-lived (TTL enforced by expires_at);
+    // reads are idempotent within that window so a retry, reload, or duplicate
+    // scan of the same QR code does not fail with "consumed".
     const nowIso = new Date().toISOString();
-    const { data: claimed, error: claimErr } = await supabase
+    const { data: row, error: readErr } = await supabase
       .from("sync_payloads")
-      .update({ consumed_at: nowIso })
+      .select("payload, expires_at")
       .eq("token", token)
-      .is("consumed_at", null)
-      .gt("expires_at", nowIso)
-      .select("payload")
       .maybeSingle();
 
-    if (claimErr) {
-      console.error("claim error", claimErr);
+    if (readErr) {
+      console.error("read error", readErr);
       return json({ error: "db_error" }, 500);
     }
 
-    if (claimed) return json({ payload: claimed.payload });
-
-    // Not claimed — figure out why.
-    const { data: row } = await supabase
-      .from("sync_payloads")
-      .select("consumed_at, expires_at")
-      .eq("token", token)
-      .maybeSingle();
-
     if (!row) return json({ error: "not_found" }, 410);
-    if (row.consumed_at) return json({ error: "consumed" }, 410);
-    return json({ error: "expired" }, 410);
+    if (new Date(row.expires_at).getTime() <= Date.now()) {
+      return json({ error: "expired" }, 410);
+    }
+
+    // Best-effort: record first retrieval time.
+    await supabase
+      .from("sync_payloads")
+      .update({ consumed_at: nowIso })
+      .eq("token", token)
+      .is("consumed_at", null);
+
+    return json({ payload: row.payload });
   } catch (e) {
     console.error(e);
     return json({ error: "bad_request" }, 400);
