@@ -72,7 +72,7 @@ const AircraftStatus = () => {
   } else if (lastFailed) {
     big = "—";
     sub = "FAIL";
-    label = "days remaining";
+    label = "status";
     tone = "bg-destructive/15 text-destructive border-destructive/30";
   } else {
     const days = Math.floor(
@@ -81,7 +81,7 @@ const AircraftStatus = () => {
     const daysRemain = Math.max(0, DAYS_VALID - days);
     big = String(daysRemain);
     sub = daysRemain === 1 ? "day remaining" : "days remaining";
-    label = "days remaining";
+    label = "currency";
     tone =
       daysRemain >= 6
         ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/30"
