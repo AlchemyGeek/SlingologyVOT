@@ -116,7 +116,7 @@ const AircraftStatus = () => {
       >
         <span className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</span>
         <span className={`mt-0.5 px-2 py-0.5 rounded-full border text-sm font-semibold font-display tabular-nums ${tone}`}>
-          {big}
+          {big}{label === "currency" && !sub ? " days" : ""}
         </span>
         {sub && <span className="text-[9px] text-muted-foreground mt-0.5">{sub}</span>}
       </div>
