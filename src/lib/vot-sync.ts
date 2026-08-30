@@ -34,7 +34,23 @@ export class PullError extends Error {
   }
 }
 
-export async function pullSync(token: string): Promise<ImportPayload> {
+// A sync token is single-use server-side. If the scanner fires twice for the
+// same token (re-mount, duplicate decode), reuse the first in-flight/settled
+// result instead of hitting the function again and getting "consumed".
+const pullCache = new Map<string, Promise<ImportPayload>>();
+
+export function pullSync(token: string): Promise<ImportPayload> {
+  const key = token.trim().toLowerCase();
+  const cached = pullCache.get(key);
+  if (cached) return cached;
+  const p = doPullSync(token);
+  pullCache.set(key, p);
+  p.catch(() => pullCache.delete(key));
+  return p;
+}
+
+async function doPullSync(token: string): Promise<ImportPayload> {
+
   const { data, error } = await supabase.functions.invoke("sync-pull", {
     body: { token },
   });
