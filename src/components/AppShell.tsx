@@ -80,7 +80,7 @@ const AircraftStatus = () => {
     );
     const daysRemain = Math.max(0, DAYS_VALID - days);
     big = String(daysRemain);
-    sub = "days";
+    sub = "";
     label = "currency";
     tone =
       daysRemain >= 6
