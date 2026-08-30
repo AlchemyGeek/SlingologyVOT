@@ -118,7 +118,7 @@ const AircraftStatus = () => {
         <span className={`mt-0.5 px-2 py-0.5 rounded-full border text-sm font-semibold font-display tabular-nums ${tone}`}>
           {big}
         </span>
-        <span className="text-[9px] text-muted-foreground mt-0.5">{sub}</span>
+        {sub && <span className="text-[9px] text-muted-foreground mt-0.5">{sub}</span>}
       </div>
     </div>
   );
