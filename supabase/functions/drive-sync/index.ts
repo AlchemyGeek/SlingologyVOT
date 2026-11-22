@@ -48,9 +48,18 @@ Deno.serve(async (req) => {
     const call = (path: string, init?: RequestInit) =>
       callAsAppUser({ gatewayBaseUrl: GW, connectionAPIKey: key, connectorId: "google_drive", path, init, requiredScopes: GOOGLE_DRIVE_SCOPES });
 
-    const q = encodeURIComponent(`name='${FILE}'`);
-    const list = await call(`/drive/v3/files?spaces=appDataFolder&q=${q}&fields=files(id)`);
-    if (await appUserReconnectRequired(list)) return json({ connected: false, reconnectRequired: true });
+    const fq = encodeURIComponent(`name='SlingologyVOT' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
+    const fl = await call(`/drive/v3/files?q=${fq}&fields=files(id)`);
+    if (await appUserReconnectRequired(fl)) return json({ connected: false, reconnectRequired: true });
+    if (!fl.ok) { const t = await fl.text(); console.error(fl.status, t); return json({ error: "drive_error", status: fl.status, details: t }, 502); }
+    let folderId: string | undefined = (await fl.json()).files?.[0]?.id;
+    if (!folderId) {
+      const c = await call(`/drive/v3/files?fields=id`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "SlingologyVOT", mimeType: "application/vnd.google-apps.folder" }) });
+      if (!c.ok) { const t = await c.text(); console.error(c.status, t); return json({ error: "drive_error", status: c.status, details: t }, 502); }
+      folderId = (await c.json()).id;
+    }
+    const q = encodeURIComponent(`name='${FILE}' and '${folderId}' in parents and trashed=false`);
+    const list = await call(`/drive/v3/files?q=${q}&fields=files(id)`);
     if (!list.ok) { const t = await list.text(); console.error(list.status, t); return json({ error: "drive_error", status: list.status, details: t }, 502); }
     const fileId: string | undefined = (await list.json()).files?.[0]?.id;
 
@@ -75,7 +84,7 @@ Deno.serve(async (req) => {
         w = await call(`/upload/drive/v3/files/${fileId}?uploadType=media`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: content });
       } else {
         const boundary = "votsync" + crypto.randomUUID();
-        const mp = `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name: FILE, parents: ["appDataFolder"] })}\r\n--${boundary}\r\nContent-Type: application/json\r\n\r\n${content}\r\n--${boundary}--`;
+        const mp = `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name: FILE, parents: [folderId] })}\r\n--${boundary}\r\nContent-Type: application/json\r\n\r\n${content}\r\n--${boundary}--`;
         w = await call(`/upload/drive/v3/files?uploadType=multipart`, { method: "POST", headers: { "Content-Type": `multipart/related; boundary=${boundary}` }, body: mp });
       }
       if (!w.ok) { const t = await w.text(); console.error(w.status, t); return json({ error: "drive_error", status: w.status, details: t }, 502); }
