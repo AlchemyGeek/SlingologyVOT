@@ -3,6 +3,17 @@ import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { getEntries, getSites, mergeEntries, mergeSites, type VotEntry, type VotSite } from "./vot-storage";
 
+async function errorDetails(e: unknown): Promise<string> {
+  const ctx = (e as { context?: Response })?.context;
+  if (ctx && typeof ctx.text === "function") {
+    try {
+      const t = await ctx.text();
+      try { const j = JSON.parse(t); return j.details ? `${j.error}: ${j.details}` : j.error ?? t; } catch { return t; }
+    } catch { /* fall through */ }
+  }
+  return e instanceof Error ? e.message : String(e);
+}
+
 export type DriveState = {
   connected: boolean | null; // null = unknown
   reconnectRequired?: boolean;
@@ -63,7 +74,7 @@ export function syncNow(): Promise<void> {
       set({ connected: true, reconnectRequired: false, lastSyncedAt: data.syncedAt });
     } catch (e) {
       console.error("drive sync failed", e);
-      set({ error: "Sync failed. Will retry automatically." });
+      set({ error: `Sync failed (${await errorDetails(e)}). Will retry automatically.` });
     } finally {
       set({ syncing: false });
     }
@@ -107,7 +118,7 @@ export async function connectDrive() {
     const { data, error } = await supabase.functions.invoke("drive-oauth-start", {
       body: { origin: window.location.origin },
     });
-    if (error) throw error;
+    if (error) throw new Error(await errorDetails(error));
     const done = waitForPopup(popup);
     popup.location.href = data.authorizationUrl;
     await done;
