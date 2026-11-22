@@ -25,6 +25,7 @@ import { findSimilarEntries, getDefaultTail, mergeEntries, mergeSites, saveDefau
 import { usePilot } from "@/lib/vot-hooks";
 import { parseImportFile, type ImportPayload } from "@/lib/vot-exports";
 import { SyncScannerScreen } from "@/components/SyncScannerScreen";
+import { DriveSyncCard } from "@/components/DriveSyncCard";
 
 const Settings = () => {
   const pilot = usePilot();
@@ -168,6 +169,13 @@ const Settings = () => {
         </div>
       </section>
 
+      <section className="space-y-3">
+        <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+          Google Drive Sync
+        </h2>
+        <DriveSyncCard />
+      </section>
+
       <Sheet open={importSheetOpen} onOpenChange={setImportSheetOpen}>
         <SheetContent side="bottom" className="rounded-t-2xl">
           <SheetHeader>
@@ -206,7 +214,7 @@ const Settings = () => {
       />
 
       <p className="text-xs text-muted-foreground text-center">
-        All data stays on this device.
+        All data stays on this device, unless you turn on Google Drive sync.
       </p>
 
       <AlertDialog open={pending !== null} onOpenChange={(open) => !open && setPending(null)}>
