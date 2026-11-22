@@ -84,8 +84,8 @@ export function syncNow(): Promise<void> {
   return inFlight;
 }
 
-function waitForPopup(popup: Window) {
-  return new Promise<void>((resolve, reject) => {
+function waitForPopup(popup: Window): Promise<string> {
+  return new Promise<string>((resolve, reject) => {
     const cleanup = () => {
       window.removeEventListener("message", onMsg);
       clearInterval(poll);
@@ -93,9 +93,9 @@ function waitForPopup(popup: Window) {
     const onMsg = (ev: MessageEvent) => {
       const t = ev.data?.type;
       if (ev.origin !== window.location.origin || ev.source !== popup || ev.data?.connectorId !== "google_drive") return;
-      if (t !== "appUserConnectorOAuthComplete" && t !== "appUserConnectorOAuthFailed") return;
+      if (t !== "appUserConnectorOAuthCode" && t !== "appUserConnectorOAuthFailed") return;
       cleanup();
-      if (t === "appUserConnectorOAuthComplete") resolve();
+      if (t === "appUserConnectorOAuthCode" && typeof ev.data?.code === "string") resolve(ev.data.code);
       else {
         popup.close();
         reject(new Error(ev.data?.reason ?? "Google Drive connection failed."));
@@ -121,7 +121,19 @@ export async function connectDrive() {
     if (error) throw new Error(await errorDetails(error));
     const done = waitForPopup(popup);
     popup.location.href = data.authorizationUrl;
-    await done;
+    const code = await done;
+
+    // Finish in the opener: a popup can have a separate or unavailable auth
+    // storage context, especially in the preview and on mobile browsers.
+    const { data: auth } = await supabase.auth.getSession();
+    if (!auth.session) throw new Error("Your app sign-in has expired. Sign in with Google again, then reconnect Drive.");
+    const { error: completeError } = await supabase.functions.invoke("drive-oauth-complete", {
+      body: { code },
+      headers: { Authorization: `Bearer ${auth.session.access_token}` },
+    });
+    if (completeError) throw new Error(await errorDetails(completeError));
+
+    popup.close();
     set({ connected: true, reconnectRequired: false });
     await syncNow();
   } catch (e) {
