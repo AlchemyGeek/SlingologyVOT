@@ -10,8 +10,10 @@ export default function GoogleDriveReturn() {
       window.close();
     };
     if (params.get("success") !== "true") {
-      setMessage(params.get("error") ?? "Connection did not complete.");
-      notify("appUserConnectorOAuthFailed");
+      const reason = [params.get("error"), params.get("error_description")].filter(Boolean).join(": ") || "Connection did not complete.";
+      console.error("Google Drive OAuth failed", Object.fromEntries(params));
+      setMessage(reason);
+      notify("appUserConnectorOAuthFailed", reason);
       return;
     }
     const code = params.get("code");
@@ -20,10 +22,12 @@ export default function GoogleDriveReturn() {
       notify("appUserConnectorOAuthFailed");
       return;
     }
-    supabase.functions.invoke("drive-oauth-complete", { body: { code } }).then(({ error }) => {
+    supabase.functions.invoke("drive-oauth-complete", { body: { code } }).then(async ({ error }) => {
       if (error) {
-        setMessage("Could not finish the connection.");
-        notify("appUserConnectorOAuthFailed");
+        let reason = error.message;
+        try { reason = await (error as { context?: Response }).context?.text() ?? reason; } catch { /* keep message */ }
+        setMessage("Could not finish the connection: " + reason);
+        notify("appUserConnectorOAuthFailed", reason);
       } else notify("appUserConnectorOAuthComplete");
     });
   }, []);
