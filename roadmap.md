@@ -1,2 +1,2 @@
 # Roadmap
-- [x] Google sign-in (optional) + automatic Google Drive sync of checks & sites
+- [x] Google sign-in (optional) + explicit, manual Google Drive sync of checks & sites

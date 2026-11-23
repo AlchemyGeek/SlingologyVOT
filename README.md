@@ -38,6 +38,7 @@ Part of the [Slingology](https://slingology.com) suite of apps for owner-pilots.
 - **Sites database** — reusable VOT/VOR sites with airport identifiers
 - **Export** — Excel (.xlsx), plain text (.txt), and JSON backup
 - **Device-to-device sync** — ephemeral QR-code relay between your devices, no account required
+- **Manual Google Drive sync** — optionally sync checks and sites only when you tap **Sync now**
 - **PWA** — installable on iPhone and iPad via Safari, with in-app update prompts and pull-to-refresh force update
 
 ---
@@ -80,10 +81,11 @@ Electronic records are acceptable for Part 91 operators per FAA AC 120-78B guida
 
 ## Multi-Device Sync
 
-Two sync methods, both using a merge-by-ID strategy (existing entries are never overwritten):
+Three sync methods, all using a merge-by-ID strategy (existing entries are never overwritten):
 
 - **QR Sync** — generate a QR code on the source device, scan it on the destination device. The payload is one-time use and expires in 10 minutes.
 - **File Sync** — export a JSON backup and import it on the other device via the file picker.
+- **Google Drive Sync** — optionally connect Google Drive in Settings, then tap **Sync now** whenever you want to merge checks and sites. Connecting, opening the app, editing records, returning online, and waiting do not trigger a sync.
 
 ---
 

@@ -74,7 +74,7 @@ export function syncNow(): Promise<void> {
       set({ connected: true, reconnectRequired: false, lastSyncedAt: data.syncedAt });
     } catch (e) {
       console.error("drive sync failed", e);
-      set({ error: `Sync failed (${await errorDetails(e)}). Will retry automatically.` });
+      set({ error: `Sync failed (${await errorDetails(e)}).` });
     } finally {
       set({ syncing: false });
     }
@@ -134,8 +134,7 @@ export async function connectDrive() {
     if (completeError) throw new Error(await errorDetails(completeError));
 
     popup.close();
-    set({ connected: true, reconnectRequired: false });
-    await syncNow();
+    set({ connected: true, reconnectRequired: false, error: undefined });
   } catch (e) {
     popup.close();
     throw e;
@@ -152,35 +151,3 @@ export async function refreshDriveStatus() {
   set({ connected: !!data?.connected, reconnectRequired: !!data?.reconnectRequired });
 }
 
-/** Background engine: syncs on start, when back online, on focus, after local changes, and every 5 min. */
-export function useDriveAutoSync() {
-  const session = useSession();
-  useEffect(() => {
-    if (!session) {
-      set({ connected: null });
-      return;
-    }
-    refreshDriveStatus().then(() => state.connected && syncNow()).catch(() => {});
-    let t: number | undefined;
-    const debounced = () => {
-      if (!state.connected) return;
-      clearTimeout(t);
-      t = window.setTimeout(() => syncNow(), 3000);
-    };
-    const onVis = () => document.visibilityState === "visible" && state.connected && syncNow();
-    const onOnline = () => state.connected && syncNow();
-    window.addEventListener("vot:entries-changed", debounced);
-    window.addEventListener("vot:sites-changed", debounced);
-    window.addEventListener("online", onOnline);
-    document.addEventListener("visibilitychange", onVis);
-    const iv = window.setInterval(() => state.connected && syncNow(), 5 * 60_000);
-    return () => {
-      clearTimeout(t);
-      clearInterval(iv);
-      window.removeEventListener("vot:entries-changed", debounced);
-      window.removeEventListener("vot:sites-changed", debounced);
-      window.removeEventListener("online", onOnline);
-      document.removeEventListener("visibilitychange", onVis);
-    };
-  }, [session?.user.id]); // eslint-disable-line react-hooks/exhaustive-deps
-}

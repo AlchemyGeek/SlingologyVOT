@@ -10,12 +10,6 @@ import Sites from "./pages/Sites";
 import Settings from "./pages/Settings";
 import NotFound from "./pages/NotFound.tsx";
 import GoogleDriveReturn from "./pages/oauth/GoogleDriveReturn";
-import { useDriveAutoSync } from "@/lib/drive-sync";
-
-const DriveAutoSync = () => {
-  useDriveAutoSync();
-  return null;
-};
 
 const queryClient = new QueryClient();
 
@@ -24,7 +18,6 @@ const App = () => (
     <TooltipProvider>
       <Toaster />
       <Sonner />
-      <DriveAutoSync />
       <BrowserRouter>
         <Routes>
           <Route element={<AppShell />}>
