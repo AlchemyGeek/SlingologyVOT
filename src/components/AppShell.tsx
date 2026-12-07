@@ -152,7 +152,7 @@ export const AppShell = () => {
         <div className="max-w-2xl mx-auto px-4 pt-4 pb-28">
           <Outlet />
           <p className="text-[10px] text-muted-foreground text-center mt-6 opacity-60">
-            v26.08.01
+            v26.12.01
           </p>
         </div>
       </main>
